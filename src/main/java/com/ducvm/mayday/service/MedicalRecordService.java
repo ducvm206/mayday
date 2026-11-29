@@ -1,6 +1,6 @@
 package com.ducvm.mayday.service;
 
-import com.ducvm.mayday.controller.UpdateMedicalRecordAnswersResult;
+import com.ducvm.mayday.dataset.UpdateMedicalRecordAnswersResult;
 import com.ducvm.mayday.dataset.*;
 import com.ducvm.mayday.entity.*;
 import com.ducvm.mayday.enums.ResponseCode;
@@ -15,7 +15,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.util.*;
 
