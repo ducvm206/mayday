@@ -1,62 +1,146 @@
+
 package com.ducvm.mayday.controller;
 
 import com.ducvm.mayday.dataset.*;
+import com.ducvm.mayday.entity.Account;
+import com.ducvm.mayday.entity.Employee;
 import com.ducvm.mayday.enums.ResponseCode;
 import com.ducvm.mayday.enums.Roles;
 import com.ducvm.mayday.exceptions.ApiException;
+import com.ducvm.mayday.repository.AccountRepository;
+import com.ducvm.mayday.repository.EmployeeRepository;
 import com.ducvm.mayday.security.JwtService;
 import com.ducvm.mayday.service.MedicalRecordService;
-import org.springframework.beans.factory.annotation.Autowired;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-@Controller
+@RestController
+@RequiredArgsConstructor
 @RequestMapping("/api/v1/medical_records")
 public class MedicalRecordController extends BaseController {
 
-	@Autowired
-	private MedicalRecordService medicalRecordService;
+	private final MedicalRecordService medicalRecordService;
+	private final JwtService jwtService;
+	private final AccountRepository accountRepository;
+	private final EmployeeRepository employeeRepository;
 
-	@Autowired
-	private JwtService jwtService;
+	// =========================================================
+	// Authentication helpers
+	// =========================================================
+
+	private String getToken(String authorization) {
+		if (authorization == null || !authorization.startsWith("Bearer ")) {
+			throw new ApiException(ResponseCode.TOKEN_INVALID);
+		}
+
+		return authorization.substring(7);
+	}
+
+	private Long getRoleId(String token) {
+		return jwtService.extractRoleId(token);
+	}
+
+	private Account getAccount(String token) {
+		String username = jwtService.extractUsername(token);
+
+		return accountRepository.findByUsername(username)
+				.orElseThrow(() ->
+						new ApiException(ResponseCode.OBJECT_NOT_EXISTED)
+				);
+	}
+
+	private void requireRole(Long roleId, Roles role) {
+		if (!Objects.equals(roleId, (long) role.getId())) {
+			throw new ApiException(ResponseCode.NOT_ACCESS);
+		}
+	}
+
+	private void requireDoctor(Long roleId) {
+		requireRole(roleId, Roles.DOCTOR);
+	}
+
+	private void requireDoctorOrPatient(Long roleId) {
+		if (!Objects.equals(roleId, (long) Roles.DOCTOR.getId())
+				&& !Objects.equals(roleId, (long) Roles.PATIENT.getId())) {
+			throw new ApiException(ResponseCode.NOT_ACCESS);
+		}
+	}
+
+	private Long getDoctorId(Account account) {
+		Employee employee = employeeRepository.findById(account.getPersonId())
+				.orElseThrow(() ->
+						new ApiException(ResponseCode.OBJECT_NOT_EXISTED)
+				);
+
+		return employee.getId();
+	}
+
+	private ResponseEntity<?> handleException(ApiException e) {
+		if (e.getResponseCode() == ResponseCode.NOT_ACCESS) {
+			return respond(
+					HttpStatus.FORBIDDEN,
+					ResponseCode.NOT_ACCESS,
+					ResponseCode.NOT_ACCESS.getMessageVi(),
+					null
+			);
+		}
+
+		if (e.getResponseCode() == ResponseCode.TOKEN_INVALID) {
+			return respond(
+					HttpStatus.UNAUTHORIZED,
+					ResponseCode.TOKEN_INVALID,
+					ResponseCode.TOKEN_INVALID.getMessageVi(),
+					null
+			);
+		}
+
+		return handleApiException(e);
+	}
+
+	// =========================================================
+	// GET /all
+	// =========================================================
 
 	@GetMapping("/all")
 	public ResponseEntity<?> getAllMedicalRecords(
-			@RequestHeader(value = "Authorization", required = false) String authorization,
-			@RequestParam(required = false) String status
+			@RequestHeader(value = "Authorization", required = false)
+			String authorization,
+
+			@RequestParam(required = false)
+			String status,
+
+			@RequestParam(defaultValue = "0")
+			int page,
+
+			@RequestParam(defaultValue = "10")
+			int limit
 	) {
-		if (authorization == null ||
-				!authorization.startsWith("Bearer ")) {
-			return respond(
-					HttpStatus.UNAUTHORIZED,
-					ResponseCode.TOKEN_INVALID,
-					ResponseCode.TOKEN_INVALID.getMessageVi(),
-					null
-			);
-		}
-
 		try {
-			String token = authorization.substring(7);
+			String token = getToken(authorization);
+			requireDoctor(getRoleId(token));
 
-			if (!Objects.equals(
-					jwtService.extractRoleId(token),
-					Roles.DOCTOR.getId()
-			)) {
-				return respond(
-						HttpStatus.FORBIDDEN,
-						ResponseCode.NOT_ACCESS,
-						ResponseCode.NOT_ACCESS.getMessageVi(),
-						null
-				);
+			if (page < 0 || limit < 1) {
+				throw new ApiException(ResponseCode.PARAMETER_VALUE_INVALID);
 			}
 
-			List<MedicalRecordListItem> result = medicalRecordService.getAllMedicalRecords(status);
+			Pageable pageable = PageRequest.of(
+					page,
+					limit,
+					Sort.by(Sort.Direction.DESC, "id")
+			);
+
+			Page<MedicalRecordListItem> result =
+					medicalRecordService.getAllMedicalRecords(status, pageable);
 
 			return respond(
 					HttpStatus.OK,
@@ -66,41 +150,27 @@ public class MedicalRecordController extends BaseController {
 			);
 
 		} catch (ApiException e) {
-			return handleApiException(e);
+			return handleException(e);
 		}
 	}
+
+	// =========================================================
+	// GET /{id}
+	// =========================================================
 
 	@GetMapping("/{id}")
-	public ResponseEntity<?> getMedicalRecordById(
-			@RequestHeader(value = "Authorization", required = false) String authorization,
+	public ResponseEntity<?> getMedicalRecord(
+			@RequestHeader(value = "Authorization", required = false)
+			String authorization,
+
 			@PathVariable Long id
 	) {
-		if (authorization == null ||
-				!authorization.startsWith("Bearer ")) {
-			return respond(
-					HttpStatus.UNAUTHORIZED,
-					ResponseCode.TOKEN_INVALID,
-					ResponseCode.TOKEN_INVALID.getMessageVi(),
-					null
-			);
-		}
-
 		try {
-			String token = authorization.substring(7);
+			String token = getToken(authorization);
+			requireDoctor(getRoleId(token));
 
-			if (!Objects.equals(
-					jwtService.extractRoleId(token),
-					Roles.DOCTOR.getId()
-			)) {
-				return respond(
-						HttpStatus.FORBIDDEN,
-						ResponseCode.NOT_ACCESS,
-						ResponseCode.NOT_ACCESS.getMessageVi(),
-						null
-				);
-			}
-
-			GetMedicalRecordResult result = medicalRecordService.getMedicalRecordById(id);
+			MedicalRecordResponse result =
+					medicalRecordService.getMedicalRecord(id);
 
 			return respond(
 					HttpStatus.OK,
@@ -110,41 +180,26 @@ public class MedicalRecordController extends BaseController {
 			);
 
 		} catch (ApiException e) {
-			return handleApiException(e);
+			return handleException(e);
 		}
 	}
+
+	// =========================================================
+	// GET /{id}/summary
+	// =========================================================
 
 	@GetMapping("/{id}/summary")
 	public ResponseEntity<?> getMedicalRecordSummary(
-			@RequestHeader(value = "Authorization", required = false) String authorization,
+			@RequestHeader(value = "Authorization", required = false)
+			String authorization,
+
 			@PathVariable Long id
 	) {
-		if (authorization == null ||
-				!authorization.startsWith("Bearer ")) {
-			return respond(
-					HttpStatus.UNAUTHORIZED,
-					ResponseCode.TOKEN_INVALID,
-					ResponseCode.TOKEN_INVALID.getMessageVi(),
-					null
-			);
-		}
-
 		try {
-			String token = authorization.substring(7);
+			String token = getToken(authorization);
+			requireDoctor(getRoleId(token));
 
-			if (!Objects.equals(
-					jwtService.extractRoleId(token),
-					Roles.DOCTOR.getId()
-			)) {
-				return respond(
-						HttpStatus.FORBIDDEN,
-						ResponseCode.NOT_ACCESS,
-						ResponseCode.NOT_ACCESS.getMessageVi(),
-						null
-				);
-			}
-
-			MedicalRecordSummaryResult result =
+			MedicalRecordSummaryResponse result =
 					medicalRecordService.getMedicalRecordSummary(id);
 
 			return respond(
@@ -155,31 +210,37 @@ public class MedicalRecordController extends BaseController {
 			);
 
 		} catch (ApiException e) {
-			return handleApiException(e);
+			return handleException(e);
 		}
 	}
 
+	// =========================================================
+	// GET /patients/{id}/history
+	// =========================================================
+
 	@GetMapping("/patients/{id}/history")
 	public ResponseEntity<?> getPatientMedicalRecordHistory(
-			@RequestHeader(value = "Authorization", required = false) String authorization,
+			@RequestHeader(value = "Authorization", required = false)
+			String authorization,
+
 			@PathVariable Long id
 	) {
-		if (authorization == null ||
-				!authorization.startsWith("Bearer ")) {
-			return respond(
-					HttpStatus.UNAUTHORIZED,
-					ResponseCode.TOKEN_INVALID,
-					ResponseCode.TOKEN_INVALID.getMessageVi(),
-					null
-			);
-		}
-
 		try {
-			List<MedicalRecordListItem> result =
-					medicalRecordService.getPatientMedicalRecordHistory(
-							id,
-							authorization.substring(7)
-					);
+			String token = getToken(authorization);
+			Long roleId = getRoleId(token);
+
+			if (Objects.equals(roleId, (long) Roles.PATIENT.getId())) {
+				Account account = getAccount(token);
+
+				if (!Objects.equals(account.getPersonId(), id)) {
+					throw new ApiException(ResponseCode.NOT_ACCESS);
+				}
+			} else {
+				requireDoctor(roleId);
+			}
+
+			var result =
+					medicalRecordService.getPatientMedicalRecordHistory(id);
 
 			return respond(
 					HttpStatus.OK,
@@ -189,150 +250,90 @@ public class MedicalRecordController extends BaseController {
 			);
 
 		} catch (ApiException e) {
-			if (e.getResponseCode() == ResponseCode.NOT_ACCESS) {
-				return respond(
-						HttpStatus.FORBIDDEN,
-						ResponseCode.NOT_ACCESS,
-						ResponseCode.NOT_ACCESS.getMessageVi(),
-						null
-				);
-			}
-
-			return handleApiException(e);
+			return handleException(e);
 		}
 	}
 
-	@DeleteMapping("/{id}")
-	public ResponseEntity<?> deleteMedicalRecord(
-			@RequestHeader(value = "Authorization", required = false) String authorization,
-			@PathVariable Long id
-	) {
-		if (authorization == null ||
-				!authorization.startsWith("Bearer ")) {
-			return respond(
-					HttpStatus.UNAUTHORIZED,
-					ResponseCode.TOKEN_INVALID,
-					ResponseCode.TOKEN_INVALID.getMessageVi(),
-					null
-			);
-		}
-
-		try {
-			String token = authorization.substring(7);
-
-			if (!Objects.equals(
-					jwtService.extractRoleId(token),
-					(long) Roles.DOCTOR.getId())) {
-				return respond(
-						HttpStatus.FORBIDDEN,
-						ResponseCode.NOT_ACCESS,
-						ResponseCode.NOT_ACCESS.getMessageVi(),
-						null
-				);
-			}
-
-			medicalRecordService.deleteMedicalRecord(id);
-
-			return respond(
-					HttpStatus.OK,
-					ResponseCode.SUCCESS,
-					ResponseCode.SUCCESS.getMessageVi(),
-					null
-			);
-
-		} catch (ApiException e) {
-			if (e.getResponseCode() == ResponseCode.NOT_ACCESS) {
-				return respond(
-						HttpStatus.FORBIDDEN,
-						ResponseCode.NOT_ACCESS,
-						ResponseCode.NOT_ACCESS.getMessageVi(),
-						null
-				);
-			}
-
-			return handleApiException(e);
-		}
-	}
+	// =========================================================
+	// POST /
+	// =========================================================
 
 	@PostMapping
-	public ResponseEntity<Map<String, Object>> createMedicalRecord(
-			@RequestHeader(value = "Authorization", required = false) String authorization,
-			@RequestBody CreateMedicalRecordRequest request) {
-		if (authorization == null || !authorization.startsWith("Bearer ")) {
-			return respond(
-					HttpStatus.UNAUTHORIZED,
-					ResponseCode.TOKEN_INVALID,
-					ResponseCode.TOKEN_INVALID.getMessageVi(),
-					null
-			);
-		}
+	public ResponseEntity<?> createMedicalRecord(
+			@RequestHeader(value = "Authorization", required = false)
+			String authorization,
 
+			@RequestBody CreateMedicalRecordPayload request
+	) {
 		try {
-			String token = authorization.substring(7);
+			String token = getToken(authorization);
+			Long roleId = getRoleId(token);
 
-			Long roleId = jwtService.extractRoleId(token);
+			requireDoctorOrPatient(roleId);
 
-			if (!Objects.equals(roleId, (long) Roles.DOCTOR.getId())
-					&& !Objects.equals(roleId, (long) Roles.PATIENT.getId())) {
-				return respond(
-						HttpStatus.FORBIDDEN,
-						ResponseCode.NOT_ACCESS,
-						ResponseCode.NOT_ACCESS.getMessageVi(),
-						null
+			Long patientId;
+
+			if (Objects.equals(roleId, (long) Roles.PATIENT.getId())) {
+				Account account = getAccount(token);
+				patientId = account.getPersonId();
+			} else {
+				patientId = request.patientId();
+
+				if (patientId == null) {
+					throw new ApiException(
+							ResponseCode.PARAMETER_NOT_ENOUGH
+					);
+				}
+			}
+
+			if (request.recordType() == null
+					|| (!request.recordType().equals("CAP")
+					&& !request.recordType().equals("MAN"))) {
+				throw new ApiException(
+						ResponseCode.PARAMETER_VALUE_INVALID
 				);
 			}
 
-			String username = jwtService.extractUsername(token);
-
-			CreateMedicalRecordResult result =
+			MedicalRecordCreatedResponse result =
 					medicalRecordService.createMedicalRecord(
-							request,
-							username,
-							roleId
+							patientId,
+							request.recordType()
 					);
 
 			return respond(
-					HttpStatus.OK,
+					HttpStatus.CREATED,
 					ResponseCode.SUCCESS,
 					"Tạo hồ sơ bệnh án thành công",
 					result
 			);
 
 		} catch (ApiException e) {
-			if (e.getResponseCode() == ResponseCode.NOT_ACCESS) {
-				return respond(
-						HttpStatus.FORBIDDEN,
-						ResponseCode.NOT_ACCESS,
-						ResponseCode.NOT_ACCESS.getMessageVi(),
-						null
-				);
-			}
-
-			return handleApiException(e);
+			return handleException(e);
 		}
 	}
 
+	// =========================================================
+	// POST /{id}/accept
+	// =========================================================
+
 	@PostMapping("/{id}/accept")
 	public ResponseEntity<?> acceptMedicalRecord(
-			@RequestHeader(value = "Authorization", required = false) String authorization,
+			@RequestHeader(value = "Authorization", required = false)
+			String authorization,
+
 			@PathVariable Long id
 	) {
-		if (authorization == null ||
-				!authorization.startsWith("Bearer ")) {
-			return respond(
-					HttpStatus.UNAUTHORIZED,
-					ResponseCode.TOKEN_INVALID,
-					ResponseCode.TOKEN_INVALID.getMessageVi(),
-					null
-			);
-		}
-
 		try {
-			AcceptMedicalRecordResult result =
-					medicalRecordService.acceptMedicalRecord(
-							id,
-							authorization.substring(7)
-					);
+			String token = getToken(authorization);
+			Long roleId = getRoleId(token);
+
+			requireDoctor(roleId);
+
+			Account account = getAccount(token);
+			Long doctorId = getDoctorId(account);
+
+			AcceptMedicalRecordResponse result =
+					medicalRecordService.acceptMedicalRecord(id, doctorId);
 
 			return respond(
 					HttpStatus.OK,
@@ -342,243 +343,56 @@ public class MedicalRecordController extends BaseController {
 			);
 
 		} catch (ApiException e) {
-			if (e.getResponseCode() == ResponseCode.NOT_ACCESS) {
-				return respond(
-						HttpStatus.FORBIDDEN,
-						ResponseCode.NOT_ACCESS,
-						ResponseCode.NOT_ACCESS.getMessageVi(),
-						null
-				);
-			}
-
-			return handleApiException(e);
+			return handleException(e);
 		}
 	}
+
+	// =========================================================
+	// PUT /{id}
+	// =========================================================
 
 	@PutMapping("/{id}")
-	public ResponseEntity<?> updateMedicalRecord(
-			@RequestHeader(value = "Authorization", required = false) String authorization,
-			@PathVariable Long id,
-			@RequestBody UpdateMedicalRecordRequest request) {
-
-		if (authorization == null || !authorization.startsWith("Bearer ")) {
-			return respond(
-					HttpStatus.UNAUTHORIZED,
-					ResponseCode.TOKEN_INVALID,
-					ResponseCode.TOKEN_INVALID.getMessageVi(),
-					null
-			);
-		}
-
-		try {
-			UpdateMedicalRecordResult result =
-					medicalRecordService.updateMedicalRecord(
-							id,
-							request,
-							authorization.substring(7)
-					);
-
-			return respond(
-					HttpStatus.OK,
-					ResponseCode.SUCCESS,
-					"Cập nhật bệnh án thành công",
-					result
-			);
-
-		} catch (ApiException e) {
-			if (e.getResponseCode() == ResponseCode.NOT_ACCESS) {
-				return respond(
-						HttpStatus.FORBIDDEN,
-						ResponseCode.NOT_ACCESS,
-						ResponseCode.NOT_ACCESS.getMessageVi(),
-						null
-				);
-			}
-
-			return handleApiException(e);
-		}
-	}
-
-	@GetMapping("/{id}/answers")
-	public ResponseEntity<Map<String, Object>> getMedicalRecordAnswers(
+	public ResponseEntity<?> finalizeMedicalRecord(
 			@RequestHeader(value = "Authorization", required = false)
 			String authorization,
-			@PathVariable Long id) {
 
-		if (authorization == null || !authorization.startsWith("Bearer ")) {
-			return respond(
-					HttpStatus.UNAUTHORIZED,
-					ResponseCode.TOKEN_INVALID,
-					ResponseCode.TOKEN_INVALID.getMessageVi(),
-					null
-			);
-		}
-
-		try {
-			GetMedicalRecordAnswersResult result =
-					medicalRecordService.getMedicalRecordAnswers(
-							id,
-							authorization.substring(7)
-					);
-
-			return respond(
-					HttpStatus.OK,
-					ResponseCode.SUCCESS,
-					"Lấy câu trả lời bệnh án thành công",
-					result
-			);
-
-		} catch (ApiException e) {
-			if (e.getResponseCode() == ResponseCode.NOT_ACCESS) {
-				return respond(
-						HttpStatus.FORBIDDEN,
-						ResponseCode.NOT_ACCESS,
-						ResponseCode.NOT_ACCESS.getMessageVi(),
-						null
-				);
-			}
-
-			return handleApiException(e);
-		}
-	}
-
-	@PutMapping("/{id}/answers")
-	public ResponseEntity<Map<String, Object>> updateMedicalRecordAnswers(
-			@RequestHeader(value = "Authorization", required = false)
-			String authorization,
 			@PathVariable Long id,
-			@RequestBody UpdateMedicalRecordAnswersRequest request) {
 
-		if (authorization == null || !authorization.startsWith("Bearer ")) {
-			return respond(
-					HttpStatus.UNAUTHORIZED,
-					ResponseCode.TOKEN_INVALID,
-					ResponseCode.TOKEN_INVALID.getMessageVi(),
-					null
-			);
-		}
-
-		try {
-			UpdateMedicalRecordAnswersResult result =
-					medicalRecordService.updateMedicalRecordAnswers(
-							id,
-							request,
-							authorization.substring(7)
-					);
-
-			return respond(
-					HttpStatus.OK,
-					ResponseCode.SUCCESS,
-					"Cập nhật câu trả lời bệnh án thành công",
-					result
-			);
-
-		} catch (ApiException e) {
-			if (e.getResponseCode() == ResponseCode.NOT_ACCESS) {
-				return respond(
-						HttpStatus.FORBIDDEN,
-						ResponseCode.NOT_ACCESS,
-						ResponseCode.NOT_ACCESS.getMessageVi(),
-						null
-				);
-			}
-
-			return handleApiException(e);
-		}
-	}
-
-	@GetMapping("/classify-questions")
-	public ResponseEntity<Map<String, Object>> getClassificationQuestions(
-			@RequestHeader(value = "Authorization", required = false)
-			String authorization
+			@RequestBody UpdateMedicalRecordStatusRequest request
 	) {
-		if (authorization == null || !authorization.startsWith("Bearer ")) {
-			return respond(
-					HttpStatus.UNAUTHORIZED,
-					ResponseCode.TOKEN_INVALID,
-					ResponseCode.TOKEN_INVALID.getMessageVi(),
-					null
-			);
-		}
-
 		try {
-			String token = authorization.substring(7);
-			Long roleId = jwtService.extractRoleId(token);
+			String token = getToken(authorization);
+			Long roleId = getRoleId(token);
 
-			if (!Objects.equals(roleId, (long) Roles.DOCTOR.getId())
-					&& !Objects.equals(roleId, (long) Roles.PATIENT.getId())) {
-				return respond(
-						HttpStatus.FORBIDDEN,
-						ResponseCode.NOT_ACCESS,
-						ResponseCode.NOT_ACCESS.getMessageVi(),
-						null
-				);
-			}
+			requireDoctor(roleId);
 
-			List<ClassificationQuestion> questions =
-					medicalRecordService.getClassificationQuestions();
+			Account account = getAccount(token);
+			Long doctorId = getDoctorId(account);
 
-			return respond(
-					HttpStatus.OK,
-					ResponseCode.SUCCESS,
-					"Lấy danh sách câu hỏi phân loại thành công",
-					questions
+			medicalRecordService.finalizeMedicalRecord(
+					id,
+					doctorId,
+					request
 			);
-
-		} catch (ApiException e) {
-			if (e.getResponseCode() == ResponseCode.NOT_ACCESS) {
-				return respond(
-						HttpStatus.FORBIDDEN,
-						ResponseCode.NOT_ACCESS,
-						ResponseCode.NOT_ACCESS.getMessageVi(),
-						null
-				);
-			}
-
-			return handleApiException(e);
-		}
-	}
-
-	@PostMapping("/classify")
-	public ResponseEntity<Map<String, Object>> classifyMedicalRecord(
-			@RequestHeader("Authorization") String authorization,
-			@RequestBody ClassifyMedicalRecordRequest request) {
-
-		if (authorization == null || !authorization.startsWith("Bearer ")) {
-			return respond(
-					HttpStatus.UNAUTHORIZED,
-					ResponseCode.TOKEN_INVALID,
-					ResponseCode.TOKEN_INVALID.getMessageVi(),
-					null
-			);
-		}
-
-		try {
-			String token = authorization.substring(7);
-			Long roleId = jwtService.extractRoleId(token);
-
-			if (!Objects.equals(roleId, (long) Roles.DOCTOR.getId())
-					&& !Objects.equals(roleId, (long) Roles.PATIENT.getId())) {
-				return respond(
-						HttpStatus.FORBIDDEN,
-						ResponseCode.NOT_ACCESS,
-						ResponseCode.NOT_ACCESS.getMessageVi(),
-						null
-				);
-			}
-
-			ClassifyMedicalRecordResult result =
-					medicalRecordService.classifyMedicalRecord(request);
 
 			return respond(
 					HttpStatus.OK,
 					ResponseCode.SUCCESS,
 					ResponseCode.SUCCESS.getMessageVi(),
-					result
+					null
 			);
 
 		} catch (ApiException e) {
-			return handleApiException(e);
+			return handleException(e);
 		}
 	}
+
+	// =========================================================
+	// Request payload
+	// =========================================================
+
+	public record CreateMedicalRecordPayload(
+			Long patientId,
+			String recordType
+	) {}
 }

@@ -1,7 +1,10 @@
 package com.ducvm.mayday.dataset;
 
+import jakarta.validation.constraints.NotEmpty;
+
 import java.util.List;
 
 public record UpdateMedicalRecordAnswersRequest(
-		List<MedicalRecordSectionUpdate> answers
+		@NotEmpty
+		List<MedicalRecordAnswerRequest> answers
 ) {}

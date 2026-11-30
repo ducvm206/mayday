@@ -1,19 +1,31 @@
 package com.ducvm.mayday.repository;
 
 import com.ducvm.mayday.entity.MedicalRecord;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Page;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
 
-public interface MedicalRecordRepository extends JpaRepository<MedicalRecord, Long> {
+public interface MedicalRecordRepository
+		extends JpaRepository<MedicalRecord, Long> {
 
-	List<MedicalRecord> findAllByOrderByIdDesc();
-
-	List<MedicalRecord> findAllByStatusOrderByIdDesc(String status);
+	Page<MedicalRecord> findByStatus(
+			String status,
+			Pageable pageable
+	);
 
 	List<MedicalRecord> findByPatientIdOrderByIdDesc(Long patientId);
 
-	Optional<MedicalRecord> findFirstByPatientIdAndRecordTypeAndStatusOrderByIdDesc(Long id, String chronicRecordType, String activeRecordStatus);
-
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("""
+            SELECT m
+            FROM MedicalRecord m
+            WHERE m.id = :id
+            """)
+	Optional<MedicalRecord> findByIdForUpdate(@Param("id") Long id);
 }

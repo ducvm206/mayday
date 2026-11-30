@@ -5,9 +5,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.Optional;
 
-public interface MedicalVisitRepository extends JpaRepository<MedicalVisit, Long> {
+public interface MedicalVisitRepository
+		extends JpaRepository<MedicalVisit, Long> {
 
-	Optional<MedicalVisit> findTopByMedicalRecord_IdOrderByVisitNumberDesc(
-			Long medicalRecordId
-	);
+	Optional<MedicalVisit>
+	findTopByMedicalRecord_IdOrderByVisitNumberDesc(Long medicalRecordId);
 }

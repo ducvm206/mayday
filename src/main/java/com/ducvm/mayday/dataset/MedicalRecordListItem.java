@@ -6,7 +6,8 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.Instant;
 
 public record MedicalRecordListItem(
-		Long id,
+		@JsonProperty("medical_record_id")
+		Long medicalRecordId,
 
 		@JsonProperty("patient_id")
 		Long patientId,
