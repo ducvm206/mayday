@@ -1,4 +1,11 @@
 package com.ducvm.mayday.dataset;
 
-public class MedicalRecordClassificationQuestionResponse {
+import java.util.List;
+
+public record MedicalRecordClassificationQuestionResponse(
+		String questionId,
+		String question,
+		String type,
+		List<String> options
+) {
 }

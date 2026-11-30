@@ -316,6 +316,25 @@ public class MedicalRecordService {
 		medicalRecordRepository.save(record);
 	}
 
+	public List<MedicalRecordClassificationQuestionResponse> getClassificationQuestions() {
+
+		return List.of(
+				new MedicalRecordClassificationQuestionResponse(
+						"PREVIOUSLY_EXAMINED",
+						"Has the patient been examined before?",
+						"BOOLEAN",
+						List.of("YES", "NO")
+				),
+
+				new MedicalRecordClassificationQuestionResponse(
+						"HAS_CHRONIC_DISEASE",
+						"Does the patient have a chronic disease?",
+						"BOOLEAN",
+						List.of("YES", "NO")
+				)
+		);
+	}
+
 	// =========================================================
 	// Helpers
 	// =========================================================
