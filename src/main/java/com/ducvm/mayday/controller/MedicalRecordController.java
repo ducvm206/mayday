@@ -1,6 +1,6 @@
 package com.ducvm.mayday.controller;
 
-import com.ducvm.mayday.dataset.*;
+import com.ducvm.mayday.dataset.medical_record.*;
 import com.ducvm.mayday.entity.Account;
 import com.ducvm.mayday.entity.Employee;
 import com.ducvm.mayday.enums.ResponseCode;
@@ -20,7 +20,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.Map;
 import java.util.Objects;
 
 @RestController
@@ -383,6 +382,28 @@ public class MedicalRecordController extends BaseController {
 
 		} catch (ApiException e) {
 			return handleException(e);
+		}
+	}
+
+	@DeleteMapping("/{id}")
+	public ResponseEntity<?> deleteMedicalRecord(
+			@PathVariable Long id,
+			@RequestHeader("Authorization") String authorization
+	) {
+		try {
+			requireRole(getRoleId(authorization), Roles.ADMIN);// ADMIN
+
+			medicalRecordService.deleteMedicalRecord(id);
+
+			return respond(
+					HttpStatus.OK,
+					ResponseCode.SUCCESS,
+					"Medical record deleted successfully",
+					null
+			);
+
+		} catch (ApiException e) {
+			return handleApiException(e);
 		}
 	}
 

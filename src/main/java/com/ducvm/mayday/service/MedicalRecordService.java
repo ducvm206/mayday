@@ -1,11 +1,12 @@
 package com.ducvm.mayday.service;
 
-import com.ducvm.mayday.dataset.*;
+import com.ducvm.mayday.dataset.medical_record.*;
 import com.ducvm.mayday.entity.*;
 import com.ducvm.mayday.exceptions.ApiException;
 import com.ducvm.mayday.enums.ResponseCode;
 import com.ducvm.mayday.repository.*;
 
+import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.data.domain.Page;
@@ -333,6 +334,18 @@ public class MedicalRecordService {
 						List.of("YES", "NO")
 				)
 		);
+	}
+
+	@Transactional
+	public void deleteMedicalRecord(Long medicalRecordId) {
+
+		MedicalRecord medicalRecord = medicalRecordRepository
+				.findById(medicalRecordId)
+				.orElseThrow(() ->
+						new EntityNotFoundException("Medical record not found")
+				);
+
+		medicalRecordRepository.delete(medicalRecord);
 	}
 
 	// =========================================================

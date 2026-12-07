@@ -29,4 +29,6 @@ public interface MedicalRecordRepository
             WHERE m.id = :id
             """)
 	Optional<MedicalRecord> findByIdForUpdate(@Param("id") Long id);
+
+	Optional<MedicalRecord> findByIdAndStatus(Long id, String status);
 }
