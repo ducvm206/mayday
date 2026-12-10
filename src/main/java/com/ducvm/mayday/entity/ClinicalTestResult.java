@@ -11,6 +11,7 @@ import java.time.Instant;
 @Getter
 @Setter
 @Table(name = "ketquacanlamsang", schema = "public")
+@Inheritance(strategy = InheritanceType.JOINED)
 public class ClinicalTestResult {
 
 	@Id

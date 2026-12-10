@@ -15,11 +15,7 @@ import lombok.Setter;
 @Getter
 @Setter
 @Table(name = "phienkhamcap", schema = "public")
-public class AcuteMedicalVisit {
-
-	@Id
-	@Column(name = "ma_phien_kham", nullable = false)
-	private Long medicalVisitId;
+public class AcuteMedicalVisit extends MedicalVisit {
 
 	@Column(name = "loai_benh_an", insertable = false, updatable = false)
 	private String medicalRecordType;

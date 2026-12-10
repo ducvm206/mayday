@@ -68,7 +68,7 @@ public class SkinLesionEpisodeService {
 
 		ChronicMedicalRecord medicalRecord =
 				chronicMedicalRecordRepository
-						.findByIdAndPatient_Id(medicalRecordId, patientId)
+						.findByIdAndPatientId(medicalRecordId, patientId)
 						.orElseThrow(() ->
 								new IllegalArgumentException("Medical record not found")
 						);

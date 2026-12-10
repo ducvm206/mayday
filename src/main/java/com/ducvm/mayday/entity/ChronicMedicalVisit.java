@@ -18,11 +18,7 @@ import java.math.BigDecimal;
 @Getter
 @Setter
 @Table(name = "phienkhamman", schema = "public")
-public class ChronicMedicalVisit {
-
-	@Id
-	@Column(name = "ma_phien_kham", nullable = false)
-	private Long medicalVisitId;
+public class ChronicMedicalVisit extends MedicalVisit {
 
 	@Column(name = "loai_benh_an", insertable = false, updatable = false)
 	private String medicalRecordType;

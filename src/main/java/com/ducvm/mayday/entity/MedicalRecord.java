@@ -13,6 +13,7 @@ import java.time.LocalDate;
 @Table(name = "hosobenhan")
 @Getter
 @Setter
+@Inheritance(strategy = InheritanceType.JOINED)
 public class MedicalRecord {
 
 	@Id

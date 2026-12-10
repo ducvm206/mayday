@@ -14,13 +14,7 @@ import java.time.Instant;
 @Table(name = "benhanmaydaycap")
 @Getter
 @Setter
-public class AcuteMedicalRecord {
-	/**
-	 * Medical record ID, shared with the parent medical record.
-	 */
-	@Id
-	@Column(name = "ma_ho_so", nullable = false)
-	private Long id;
+public class AcuteMedicalRecord extends MedicalRecord {
 	/**
 	 * Whether the patient was hospitalized.
 	 */

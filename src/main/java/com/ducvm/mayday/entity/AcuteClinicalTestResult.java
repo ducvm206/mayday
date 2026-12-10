@@ -10,11 +10,7 @@ import java.math.BigDecimal;
 @Getter
 @Setter
 @Table(name = "ketquacanlamsangcap", schema = "public")
-public class AcuteClinicalTestResult {
-
-	@Id
-	@Column(name = "ma_ket_qua_can_lam_sang", nullable = false)
-	private Long id;
+public class AcuteClinicalTestResult extends ClinicalTestResult {
 
 	@Column(
 			name = "loai_ket_qua_can_lam_sang",

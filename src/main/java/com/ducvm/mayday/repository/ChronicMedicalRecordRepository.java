@@ -8,7 +8,7 @@ import java.util.Optional;
 public interface ChronicMedicalRecordRepository
 		extends JpaRepository<ChronicMedicalRecord, Long> {
 
-	Optional<ChronicMedicalRecord> findByIdAndPatient_Id(
+	Optional<ChronicMedicalRecord> findByIdAndPatientId(
 			Long id,
 			Long patientId
 	);

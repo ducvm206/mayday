@@ -8,13 +8,7 @@ import lombok.Setter;
 @Table(name = "benhanmaydayman")
 @Getter
 @Setter
-public class ChronicMedicalRecord {
-	/**
-	 * Medical record ID, shared with the parent medical record.
-	 */
-	@Id
-	@Column(name = "ma_ho_so", nullable = false)
-	private Long id;
+public class ChronicMedicalRecord extends MedicalRecord {
 	/**
 	 * Main diagnosis.
 	 */

@@ -31,4 +31,6 @@ public interface MedicalRecordRepository
 	Optional<MedicalRecord> findByIdForUpdate(@Param("id") Long id);
 
 	Optional<MedicalRecord> findByIdAndStatus(Long id, String status);
+
+	Optional<MedicalRecord> findFirstByPatientIdAndRecordTypeAndStatusOrderByIdDesc(Long id, String chronicRecordType, String activeRecordStatus);
 }

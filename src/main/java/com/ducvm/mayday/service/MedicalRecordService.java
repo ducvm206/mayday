@@ -257,13 +257,9 @@ public class MedicalRecordService {
 		 */
 		if (ACUTE.equals(record.getRecordType())) {
 			AcuteMedicalVisit acuteVisit = new AcuteMedicalVisit();
-			acuteVisit.setMedicalVisitId(visit.getId());
-
 			acuteMedicalVisitRepository.save(acuteVisit);
 		} else {
 			ChronicMedicalVisit chronicVisit = new ChronicMedicalVisit();
-			chronicVisit.setMedicalVisitId(visit.getId());
-
 			chronicMedicalVisitRepository.save(chronicVisit);
 		}
 
