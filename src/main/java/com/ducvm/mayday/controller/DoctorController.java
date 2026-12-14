@@ -5,7 +5,7 @@ import com.ducvm.mayday.dataset.CreatePatientResult;
 import com.ducvm.mayday.dataset.SearchPatientsResult;
 import com.ducvm.mayday.enums.ResponseCode;
 import com.ducvm.mayday.enums.Roles;
-import com.ducvm.mayday.exceptions.ApiException;
+import com.ducvm.mayday.exception.ApiException;
 import com.ducvm.mayday.security.JwtService;
 import com.ducvm.mayday.service.DoctorService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,7 +14,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.Map;
 import java.util.Objects;
 
 @Controller

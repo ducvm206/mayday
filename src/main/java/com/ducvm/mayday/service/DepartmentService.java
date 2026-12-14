@@ -3,7 +3,7 @@ package com.ducvm.mayday.service;
 import com.ducvm.mayday.dataset.*;
 import com.ducvm.mayday.entity.Department;
 import com.ducvm.mayday.enums.ResponseCode;
-import com.ducvm.mayday.exceptions.ApiException;
+import com.ducvm.mayday.exception.ApiException;
 import com.ducvm.mayday.repository.BranchRepository;
 import com.ducvm.mayday.repository.DepartmentRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,14 +25,14 @@ public class DepartmentService {
 
 	@Transactional
 	public CreateDepartmentResult createDepartment(CreateDepartmentRequest request) {
-		if (request.name() == null || request.name().isBlank()
-				|| request.departmentType() == null || request.departmentType().isBlank()
+		if (request == null || request.name() == null || request.name().isBlank()
 				|| request.branchId() == null) {
 			throw new ApiException(ResponseCode.PARAMETER_NOT_ENOUGH);
 		}
 
 		String name = request.name().trim();
-		String departmentType = request.departmentType().trim();
+		String departmentType = request.departmentType() == null || request.departmentType().isBlank()
+				? "GENERAL" : request.departmentType().trim();
 
 		if (name.length() > 150 || departmentType.length() > 50) {
 			throw new ApiException(ResponseCode.PARAMETER_VALUE_INVALID);
@@ -41,6 +41,9 @@ public class DepartmentService {
 		if (!branchRepository.existsById(request.branchId())) {
 			throw new ApiException(ResponseCode.OBJECT_NOT_EXISTED);
 		}
+		if (departmentRepository.existsByBranchIdAndNameIgnoreCase(request.branchId(), name)) {
+			throw new ApiException(ResponseCode.USER_EXISTED);
+		}
 
 		Department department = new Department();
 		department.setName(name);
@@ -48,7 +51,11 @@ public class DepartmentService {
 		department.setDescription(request.description());
 		department.setBranchId(request.branchId());
 
-		department = departmentRepository.save(department);
+		try {
+			department = departmentRepository.saveAndFlush(department);
+		} catch (DataIntegrityViolationException e) {
+			throw new ApiException(ResponseCode.USER_EXISTED);
+		}
 
 		return new CreateDepartmentResult(
 				department.getId(),

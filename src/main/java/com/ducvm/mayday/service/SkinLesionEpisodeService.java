@@ -1,12 +1,11 @@
 package com.ducvm.mayday.service;
 
-import com.ducvm.mayday.dataset.*;
 import com.ducvm.mayday.dataset.skin_lesion.*;
 import com.ducvm.mayday.entity.ChronicMedicalRecord;
 import com.ducvm.mayday.entity.Patient;
 import com.ducvm.mayday.entity.SkinLesionEpisode;
 import com.ducvm.mayday.enums.ResponseCode;
-import com.ducvm.mayday.exceptions.ApiException;
+import com.ducvm.mayday.exception.ApiException;
 import com.ducvm.mayday.repository.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;

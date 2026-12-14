@@ -9,7 +9,7 @@ import com.ducvm.mayday.entity.Patient;
 import com.ducvm.mayday.entity.Role;
 import com.ducvm.mayday.enums.ResponseCode;
 import com.ducvm.mayday.enums.Roles;
-import com.ducvm.mayday.exceptions.ApiException;
+import com.ducvm.mayday.exception.ApiException;
 import com.ducvm.mayday.repository.AccountRepository;
 import com.ducvm.mayday.repository.PatientRepository;
 import com.ducvm.mayday.repository.RoleRepository;

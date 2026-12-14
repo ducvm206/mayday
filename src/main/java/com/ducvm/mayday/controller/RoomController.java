@@ -4,7 +4,7 @@ import com.ducvm.mayday.dataset.CreateRoomRequest;
 import com.ducvm.mayday.dataset.CreateRoomResult;
 import com.ducvm.mayday.enums.ResponseCode;
 import com.ducvm.mayday.enums.Roles;
-import com.ducvm.mayday.exceptions.ApiException;
+import com.ducvm.mayday.exception.ApiException;
 import com.ducvm.mayday.security.JwtService;
 import com.ducvm.mayday.service.RoomService;
 import org.springframework.beans.factory.annotation.Autowired;

@@ -3,7 +3,7 @@ package com.ducvm.mayday.controller;
 import com.ducvm.mayday.dataset.*;
 import com.ducvm.mayday.enums.ResponseCode;
 import com.ducvm.mayday.enums.Roles;
-import com.ducvm.mayday.exceptions.ApiException;
+import com.ducvm.mayday.exception.ApiException;
 import com.ducvm.mayday.security.JwtService;
 import com.ducvm.mayday.service.BranchService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,7 +29,7 @@ public class BranchController extends BaseController {
 	@PostMapping
 	public ResponseEntity<?> createBranch(
 			@RequestHeader(value = "Authorization", required = false) String authorization,
-			@RequestBody CreateBranchRequest request) {
+			@RequestBody(required = false) CreateBranchRequest request) {
 
 		if (authorization == null || !authorization.startsWith("Bearer ")) {
 			return respond(
@@ -43,7 +43,7 @@ public class BranchController extends BaseController {
 		try {
 			String token = authorization.substring(7);
 
-			if (!Objects.equals(jwtService.extractRoleId(token), Roles.ADMIN.getId())) {
+			if (!Objects.equals(jwtService.extractRoleId(token), Long.valueOf(Roles.ADMIN.getId()))) {
 				return respond(
 						HttpStatus.FORBIDDEN,
 						ResponseCode.NOT_ACCESS,
@@ -79,10 +79,7 @@ public class BranchController extends BaseController {
 		try {
 			String token = authorization.substring(7);
 
-			if (!Objects.equals(jwtService.extractRoleId(token), Roles.ADMIN.getId())) {
-				return respond(HttpStatus.FORBIDDEN, ResponseCode.NOT_ACCESS,
-						ResponseCode.NOT_ACCESS.getMessageVi(), null);
-			}
+			jwtService.extractUsername(token);
 
 			List<GetBranchesResult> result = branchService.getBranches();
 
@@ -107,10 +104,7 @@ public class BranchController extends BaseController {
 		try {
 			String token = authorization.substring(7);
 
-			if (!Objects.equals(jwtService.extractRoleId(token), Roles.ADMIN.getId())) {
-				return respond(HttpStatus.FORBIDDEN, ResponseCode.NOT_ACCESS,
-						ResponseCode.NOT_ACCESS.getMessageVi(), null);
-			}
+			jwtService.extractUsername(token);
 
 			GetBranchResult result = branchService.getBranch(id);
 
@@ -126,7 +120,7 @@ public class BranchController extends BaseController {
 	public ResponseEntity<Map<String, Object>> updateBranch(
 			@RequestHeader(value = "Authorization", required = false) String authorization,
 			@PathVariable Long id,
-			@RequestBody UpdateBranchRequest request) {
+			@RequestBody(required = false) UpdateBranchRequest request) {
 
 		if (authorization == null || !authorization.startsWith("Bearer ")) {
 			return respond(HttpStatus.UNAUTHORIZED, ResponseCode.TOKEN_INVALID,
@@ -136,7 +130,7 @@ public class BranchController extends BaseController {
 		try {
 			String token = authorization.substring(7);
 
-			if (!Objects.equals(jwtService.extractRoleId(token), Roles.ADMIN.getId())) {
+			if (!Objects.equals(jwtService.extractRoleId(token), Long.valueOf(Roles.ADMIN.getId()))) {
 				return respond(HttpStatus.FORBIDDEN, ResponseCode.NOT_ACCESS,
 						ResponseCode.NOT_ACCESS.getMessageVi(), null);
 			}
@@ -164,7 +158,7 @@ public class BranchController extends BaseController {
 		try {
 			String token = authorization.substring(7);
 
-			if (!Objects.equals(jwtService.extractRoleId(token), Roles.ADMIN.getId())) {
+			if (!Objects.equals(jwtService.extractRoleId(token), Long.valueOf(Roles.ADMIN.getId()))) {
 				return respond(HttpStatus.FORBIDDEN, ResponseCode.NOT_ACCESS,
 						ResponseCode.NOT_ACCESS.getMessageVi(), null);
 			}

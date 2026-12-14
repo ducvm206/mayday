@@ -18,7 +18,7 @@ public class CustomUserDetailsService implements UserDetailsService {
 	public UserDetails loadUserByUsername(String phone)
 			throws UsernameNotFoundException {
 
-		Account account = accountRepository.findByUsername(phone)
+		Account account = accountRepository.findByUsernameWithRole(phone)
 				.orElseThrow(() ->
 						new UsernameNotFoundException("Account not found")
 				);

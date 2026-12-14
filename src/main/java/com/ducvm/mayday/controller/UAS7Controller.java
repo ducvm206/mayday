@@ -4,7 +4,7 @@ import com.ducvm.mayday.dataset.CreateUAS7ScoreRequest;
 import com.ducvm.mayday.dataset.UAS7EligibilityResponse;
 import com.ducvm.mayday.dataset.UAS7ScoreResponse;
 import com.ducvm.mayday.entity.Account;
-import com.ducvm.mayday.exceptions.ApiException;
+import com.ducvm.mayday.exception.ApiException;
 import com.ducvm.mayday.enums.ResponseCode;
 import com.ducvm.mayday.repository.AccountRepository;
 import com.ducvm.mayday.service.UAS7Service;

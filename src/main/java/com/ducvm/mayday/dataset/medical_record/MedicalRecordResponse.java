@@ -46,5 +46,20 @@ public record MedicalRecordResponse(
 		String familyHistoryDetails,
 
 		@JsonProperty("previously_treated")
-		Boolean previouslyTreated
+		Boolean previouslyTreated,
+
+		@JsonProperty("cancelled_by_person_id")
+		Long cancelledByPersonId,
+
+		@JsonProperty("cancelled_at")
+		Instant cancelledAt,
+
+		@JsonProperty("cancellation_reason")
+		String cancellationReason,
+		@JsonProperty("template_id") String templateId,
+		@JsonProperty("created_by") Long createdBy,
+		@JsonProperty("assigned_doctor_id") Long assignedDoctorId,
+		String instructions,
+		@JsonProperty("created_at") Instant createdAt,
+		@JsonProperty("completed_at") Instant completedAt
 ) {}

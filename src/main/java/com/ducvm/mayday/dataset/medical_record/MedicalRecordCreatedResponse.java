@@ -12,5 +12,10 @@ public record MedicalRecordCreatedResponse(
 		@JsonProperty("record_type")
 		String recordType,
 
-		String status
+		String status,
+		@JsonProperty("template_id") String templateId,
+		@JsonProperty("created_by") Long createdBy,
+		@JsonProperty("assigned_doctor_id") Long assignedDoctorId,
+		String instructions,
+		@JsonProperty("created_at") java.time.Instant createdAt
 ) {}

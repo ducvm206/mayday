@@ -5,13 +5,14 @@ import com.ducvm.mayday.entity.Account;
 import com.ducvm.mayday.entity.Employee;
 import com.ducvm.mayday.enums.ResponseCode;
 import com.ducvm.mayday.enums.Roles;
-import com.ducvm.mayday.exceptions.ApiException;
+import com.ducvm.mayday.exception.ApiException;
 import com.ducvm.mayday.repository.AccountRepository;
 import com.ducvm.mayday.repository.EmployeeRepository;
 import com.ducvm.mayday.security.JwtService;
 import com.ducvm.mayday.service.MedicalRecordService;
 
 import lombok.RequiredArgsConstructor;
+import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -24,7 +25,7 @@ import java.util.Objects;
 
 @RestController
 @RequiredArgsConstructor
-@RequestMapping("/api/v1/medical_records")
+@RequestMapping({"/api/v1/medical_records", "/api/medical_records"})
 public class MedicalRecordController extends BaseController {
 
 	private final MedicalRecordService medicalRecordService;
@@ -261,7 +262,7 @@ public class MedicalRecordController extends BaseController {
 			@RequestHeader(value = "Authorization", required = false)
 			String authorization,
 
-			@RequestBody CreateMedicalRecordPayload request
+			@RequestBody CreateMedicalRecordRequest request
 	) {
 		try {
 			String token = getToken(authorization);
@@ -284,18 +285,15 @@ public class MedicalRecordController extends BaseController {
 				}
 			}
 
-			if (request.recordType() == null
-					|| (!request.recordType().equals("CAP")
-					&& !request.recordType().equals("MAN"))) {
-				throw new ApiException(
-						ResponseCode.PARAMETER_VALUE_INVALID
-				);
-			}
+			Account actor = getAccount(token);
 
 			MedicalRecordCreatedResponse result =
 					medicalRecordService.createMedicalRecord(
 							patientId,
-							request.recordType()
+							request.templateId() == null ? null : request.templateId().asText(),
+							request.recordType(),
+							request.answers(),
+							actor.getPersonId()
 					);
 
 			return respond(
@@ -367,7 +365,7 @@ public class MedicalRecordController extends BaseController {
 			Account account = getAccount(token);
 			Long doctorId = getDoctorId(account);
 
-			medicalRecordService.finalizeMedicalRecord(
+			MedicalRecordResponse result = medicalRecordService.finalizeMedicalRecord(
 					id,
 					doctorId,
 					request
@@ -377,7 +375,7 @@ public class MedicalRecordController extends BaseController {
 					HttpStatus.OK,
 					ResponseCode.SUCCESS,
 					ResponseCode.SUCCESS.getMessageVi(),
-					null
+					result
 			);
 
 		} catch (ApiException e) {
@@ -388,17 +386,20 @@ public class MedicalRecordController extends BaseController {
 	@DeleteMapping("/{id}")
 	public ResponseEntity<?> deleteMedicalRecord(
 			@PathVariable Long id,
-			@RequestHeader("Authorization") String authorization
+			@RequestHeader("Authorization") String authorization,
+			@Valid @RequestBody CancelMedicalRecordRequest request
 	) {
 		try {
-			requireRole(getRoleId(authorization), Roles.ADMIN);// ADMIN
+			String token = getToken(authorization);
+			requireRole(getRoleId(token), Roles.ADMIN);
+			Account account = getAccount(token);
 
-			medicalRecordService.deleteMedicalRecord(id);
+			medicalRecordService.cancelMedicalRecord(id, account.getPersonId(), request.reason());
 
 			return respond(
 					HttpStatus.OK,
 					ResponseCode.SUCCESS,
-					"Medical record deleted successfully",
+					"Medical record cancelled successfully",
 					null
 			);
 
@@ -411,8 +412,4 @@ public class MedicalRecordController extends BaseController {
 	// Request payload
 	// =========================================================
 
-	public record CreateMedicalRecordPayload(
-			Long patientId,
-			String recordType
-	) {}
 }

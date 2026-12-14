@@ -57,6 +57,15 @@ public class MedicalRecord {
 	@Column(name = "trang_thai", nullable = false, columnDefinition = "text")
 	private String status = "draft";
 
+	@Column(name = "ma_nguoi_huy")
+	private Long cancelledByPersonId;
+
+	@Column(name = "thoi_diem_huy")
+	private Instant cancelledAt;
+
+	@Column(name = "ly_do_huy", columnDefinition = "text")
+	private String cancellationReason;
+
 	@Column(name = "tien_su_gia_dinh", columnDefinition = "text")
 	private String familyHistoryStatus;
 

@@ -5,7 +5,7 @@ import com.ducvm.mayday.dataset.NotificationResponse;
 import com.ducvm.mayday.dataset.RegisterFcmTokenRequest;
 import com.ducvm.mayday.entity.Account;
 import com.ducvm.mayday.enums.ResponseCode;
-import com.ducvm.mayday.exceptions.ApiException;
+import com.ducvm.mayday.exception.ApiException;
 import com.ducvm.mayday.repository.AccountRepository;
 import com.ducvm.mayday.security.JwtService;
 import com.ducvm.mayday.service.NotificationService;
@@ -194,21 +194,6 @@ public class NotificationController extends BaseController {
 		} catch (ApiException e) {
 			return handleException(e);
 
-		} catch (java.util.NoSuchElementException e) {
-			return respond(
-					HttpStatus.NOT_FOUND,
-					ResponseCode.OBJECT_NOT_EXISTED,
-					"Post is not existed",
-					null
-			);
-
-		} catch (SecurityException e) {
-			return respond(
-					HttpStatus.FORBIDDEN,
-					ResponseCode.NOT_ACCESS,
-					ResponseCode.NOT_ACCESS.getMessageVi(),
-					null
-			);
 		}
 	}
 
@@ -243,21 +228,6 @@ public class NotificationController extends BaseController {
 		} catch (ApiException e) {
 			return handleException(e);
 
-		} catch (java.util.NoSuchElementException e) {
-			return respond(
-					HttpStatus.NOT_FOUND,
-					ResponseCode.OBJECT_NOT_EXISTED,
-					"Post is not existed",
-					null
-			);
-
-		} catch (SecurityException e) {
-			return respond(
-					HttpStatus.FORBIDDEN,
-					ResponseCode.NOT_ACCESS,
-					ResponseCode.NOT_ACCESS.getMessageVi(),
-					null
-			);
 		}
 	}
 }

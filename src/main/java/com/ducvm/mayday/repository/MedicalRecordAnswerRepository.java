@@ -1,7 +1,7 @@
 package com.ducvm.mayday.repository;
 
 import com.ducvm.mayday.enums.ResponseCode;
-import com.ducvm.mayday.exceptions.ApiException;
+import com.ducvm.mayday.exception.ApiException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;

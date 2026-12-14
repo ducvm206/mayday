@@ -9,4 +9,6 @@ public interface DepartmentRepository extends JpaRepository<Department, Long> {
 
 	List<Department> findByBranchId(Long branchId);
 
+	boolean existsByBranchIdAndNameIgnoreCase(Long branchId, String name);
+
 }

@@ -9,5 +9,8 @@ public record CreateRoleResult(
 		@JsonProperty("display_name")
 		String displayName,
 
-		String description
+		String description,
+
+		@JsonProperty("parent_role_id")
+		Long parentRoleId
 ) {}

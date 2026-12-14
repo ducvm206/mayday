@@ -1,7 +1,7 @@
 package com.ducvm.mayday.util;
 
 import com.ducvm.mayday.enums.ResponseCode;
-import com.ducvm.mayday.exceptions.ApiException;
+import com.ducvm.mayday.exception.ApiException;
 
 import java.math.BigDecimal;
 import java.util.Set;

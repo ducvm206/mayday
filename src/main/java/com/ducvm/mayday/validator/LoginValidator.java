@@ -5,40 +5,48 @@ import com.ducvm.mayday.util.Constant;
 import org.springframework.stereotype.Component;
 
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.regex.Pattern;
 
+
 @Component
 public class LoginValidator {
+
 	public Map<String, String> validate(LoginRequest req) {
-		Map<String, String> errors = new HashMap<>();
+
+		Map<String, String> errors = new LinkedHashMap<>();
 
 		if (req == null) {
 			errors.put("request", "Request body is required");
 			return errors;
 		}
 
-
 		// Phone number
-		if (isEmpty(req.getPhone())) {
+		String phone = req.getPhone();
+
+		if (isMissing(phone)) {
 			errors.put("phoneNumber", "Phone number is required");
-		} else if (!matches(req.getPhone(), Constant.PHONE_NUMBER_REGEX)) {
-			errors.put("phoneNumber", "Phone number must contain exactly 10 or 11 digits");
+		} else if (phone.isBlank()) {
+			errors.put("phoneNumber", "Phone number must not be blank");
+		} else if (!phone.trim().matches(Constant.PHONE_NUMBER_REGEX)) {
+			errors.put("phoneNumber",
+					"Phone number must be a valid Vietnamese mobile number");
 		}
 
 		// Password
-		if (isEmpty(req.getPassword())) {
+		String password = req.getPassword();
+
+		if (isMissing(password)) {
 			errors.put("password", "Password is required");
+		} else if (password.isBlank()) {
+			errors.put("password", "Password must not be blank");
 		}
 
 		return errors;
 	}
 
-	private boolean isEmpty(String value) {
-		return value == null || value.isBlank();
-	}
-
-	private boolean matches(String value, String regex) {
-		return Pattern.matches(regex, value);
+	private boolean isMissing(String value) {
+		return value == null || value.isEmpty();
 	}
 }

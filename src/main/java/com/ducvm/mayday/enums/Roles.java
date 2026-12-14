@@ -13,9 +13,11 @@ public enum Roles {
 
 	DOCTOR(2, "bac_si"),
 
-	NURSE(3, "nurse"),
+	NURSE(3, "dieu_duong"),
 
-	PATIENT(4, "benh_nhan");
+	PATIENT(4, "benh_nhan"),
+
+	TECHNICIAN(5, "technician");
 
 	private final int id;
 	private final String name;

@@ -4,6 +4,8 @@ public record LoginResult(
 
 		String token,
 
+		String refreshToken,
+
 		Long userId,
 
 		String fullName,

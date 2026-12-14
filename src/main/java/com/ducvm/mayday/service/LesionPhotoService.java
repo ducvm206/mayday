@@ -10,7 +10,7 @@ import com.ducvm.mayday.entity.LesionLocation;
 import com.ducvm.mayday.entity.SkinLesionEpisode;
 import com.ducvm.mayday.entity.SkinLesionPhoto;
 import com.ducvm.mayday.enums.ResponseCode;
-import com.ducvm.mayday.exceptions.ApiException;
+import com.ducvm.mayday.exception.ApiException;
 import com.ducvm.mayday.repository.AttachmentRepository;
 import com.ducvm.mayday.repository.LesionLocationRepository;
 import com.ducvm.mayday.repository.SkinLesionEpisodeRepository;
@@ -21,8 +21,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Set;
-
-import static java.util.stream.Collectors.toList;
 
 @Service
 @RequiredArgsConstructor

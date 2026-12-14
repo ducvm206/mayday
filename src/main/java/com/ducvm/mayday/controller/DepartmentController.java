@@ -3,7 +3,7 @@ package com.ducvm.mayday.controller;
 import com.ducvm.mayday.dataset.*;
 import com.ducvm.mayday.enums.ResponseCode;
 import com.ducvm.mayday.enums.Roles;
-import com.ducvm.mayday.exceptions.ApiException;
+import com.ducvm.mayday.exception.ApiException;
 import com.ducvm.mayday.security.JwtService;
 import com.ducvm.mayday.service.DepartmentService;
 import org.springframework.beans.factory.annotation.Autowired;

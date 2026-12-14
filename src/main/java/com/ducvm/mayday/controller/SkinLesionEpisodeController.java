@@ -4,7 +4,7 @@ import com.ducvm.mayday.dataset.skin_lesion.*;
 import com.ducvm.mayday.entity.Account;
 import com.ducvm.mayday.enums.ResponseCode;
 import com.ducvm.mayday.enums.Roles;
-import com.ducvm.mayday.exceptions.ApiException;
+import com.ducvm.mayday.exception.ApiException;
 import com.ducvm.mayday.repository.AccountRepository;
 import com.ducvm.mayday.security.JwtService;
 import com.ducvm.mayday.service.SkinLesionEpisodeService;

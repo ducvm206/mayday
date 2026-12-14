@@ -9,5 +9,6 @@ public record UpdateBranchResult(
 		String name,
 		String address,
 		String phone,
+		@JsonProperty("created_at") Instant createdAt,
 		@JsonProperty("updated_at") Instant updatedAt
 ) {}

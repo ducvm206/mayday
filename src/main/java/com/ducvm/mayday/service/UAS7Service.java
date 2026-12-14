@@ -6,7 +6,7 @@ import com.ducvm.mayday.dataset.UAS7ScoreResponse;
 import com.ducvm.mayday.entity.DailyUASLog;
 import com.ducvm.mayday.entity.MedicalRecord;
 import com.ducvm.mayday.entity.Patient;
-import com.ducvm.mayday.exceptions.ApiException;
+import com.ducvm.mayday.exception.ApiException;
 import com.ducvm.mayday.enums.ResponseCode;
 import com.ducvm.mayday.repository.DailyUASLogRepository;
 import com.ducvm.mayday.repository.MedicalRecordRepository;

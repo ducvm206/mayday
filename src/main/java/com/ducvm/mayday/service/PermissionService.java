@@ -6,11 +6,12 @@ import com.ducvm.mayday.entity.Role;
 import com.ducvm.mayday.entity.RolePermission;
 import com.ducvm.mayday.entity.RolePermissionId;
 import com.ducvm.mayday.enums.ResponseCode;
-import com.ducvm.mayday.exceptions.ApiException;
+import com.ducvm.mayday.exception.ApiException;
 import com.ducvm.mayday.repository.PermissionRepository;
 import com.ducvm.mayday.repository.RolePermissionRepository;
 import com.ducvm.mayday.repository.RoleRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,13 +34,17 @@ public class PermissionService {
 	@Transactional
 	public CreatePermissionResult createPermission(CreatePermissionRequest request) {
 
-		if (request.name() == null || request.name().isBlank()) {
+		if (request == null || request.name() == null || request.name().isEmpty()) {
 			throw new ApiException(ResponseCode.PARAMETER_NOT_ENOUGH);
 		}
+		if (request.name().isBlank()) throw new ApiException(ResponseCode.PARAMETER_VALUE_INVALID);
 
 		String name = request.name().trim();
 
-		if (name.length() > 100) {
+		if (name.length() > 100 || !name.matches("[a-z][a-z0-9_]{0,49}")
+				|| name.toLowerCase().contains("<script")
+				|| request.description() != null && (request.description().length() > 500
+						|| request.description().toLowerCase().contains("<script"))) {
 			throw new ApiException(ResponseCode.PARAMETER_VALUE_INVALID);
 		}
 
@@ -51,13 +56,39 @@ public class PermissionService {
 		permission.setName(name);
 		permission.setDescription(request.description());
 
-		permission = permissionRepository.save(permission);
+		try {
+			permission = permissionRepository.saveAndFlush(permission);
+			// Timestamp columns are populated by PostgreSQL and are intentionally
+			// read-only to Hibernate, so reload them for the creation response.
+			permission = permissionRepository.findById(permission.getId()).orElse(permission);
+		} catch (DataIntegrityViolationException integrityFailure) {
+			// Only translate the unique-name constraint. Other database failures
+			// must remain visible instead of being reported as a duplicate name.
+			if (isDuplicateKey(integrityFailure)) {
+				throw new ApiException(ResponseCode.USER_EXISTED);
+			}
+			throw integrityFailure;
+		}
 
 		return new CreatePermissionResult(
 				permission.getId(),
 				permission.getName(),
-				permission.getDescription()
+				permission.getDescription(),
+				permission.getCreatedAt(),
+				permission.getUpdatedAt()
 		);
+	}
+
+	private boolean isDuplicateKey(Throwable error) {
+		for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+			if (cause instanceof org.hibernate.exception.ConstraintViolationException violation) {
+				return "uq_quyen_han_ten".equalsIgnoreCase(violation.getConstraintName());
+			}
+			if (cause instanceof java.sql.SQLException sql && "23505".equals(sql.getSQLState())) {
+				return sql.getMessage() != null && sql.getMessage().toLowerCase().contains("uq_quyen_han_ten");
+			}
+		}
+		return false;
 	}
 
 	@Transactional(readOnly = true)
@@ -78,6 +109,8 @@ public class PermissionService {
 	public UpdatePermissionResult updatePermission(
 			Long id,
 			UpdatePermissionRequest request) {
+		if (id == null || id <= 0) throw new ApiException(ResponseCode.PARAMETER_VALUE_INVALID);
+		if (request == null) throw new ApiException(ResponseCode.PARAMETER_NOT_ENOUGH);
 
 		if (request.name() == null && request.description() == null) {
 			throw new ApiException(ResponseCode.PARAMETER_NOT_ENOUGH);
@@ -94,7 +127,8 @@ public class PermissionService {
 
 			String name = request.name().trim();
 
-			if (name.length() > 100) {
+			if (name.length() > 100 || !name.matches("[a-z][a-z0-9_]{0,49}")
+					|| name.toLowerCase().contains("<script")) {
 				throw new ApiException(ResponseCode.PARAMETER_VALUE_INVALID);
 			}
 
@@ -106,6 +140,10 @@ public class PermissionService {
 		}
 
 		if (request.description() != null) {
+			if (request.description().length() > 500
+					|| request.description().toLowerCase().contains("<script")) {
+				throw new ApiException(ResponseCode.PARAMETER_VALUE_INVALID);
+			}
 			permission.setDescription(request.description());
 		}
 
@@ -122,6 +160,7 @@ public class PermissionService {
 
 	@Transactional
 	public void deletePermission(Long id) {
+		if (id == null || id <= 0) throw new ApiException(ResponseCode.PARAMETER_VALUE_INVALID);
 		Permission permission = permissionRepository.findById(id)
 				.orElseThrow(() ->
 						new ApiException(ResponseCode.OBJECT_NOT_EXISTED));
@@ -132,11 +171,14 @@ public class PermissionService {
 
 	@Transactional
 	public void assignPermissions(AssignPermissionsRequest request) {
-
-		if (request.roleId() == null
-				|| request.permissions() == null
-				|| request.permissions().isEmpty()) {
+		if (request == null || request.roleId() == null || request.permissions() == null) {
 			throw new ApiException(ResponseCode.PARAMETER_NOT_ENOUGH);
+		}
+		if (request.permissions().isEmpty() || request.permissions().size() > 100) {
+			throw new ApiException(ResponseCode.PARAMETER_VALUE_INVALID);
+		}
+		if (request.roleId() <= 0 || request.permissions().stream().anyMatch(id -> id == null || id <= 0)) {
+			throw new ApiException(ResponseCode.PARAMETER_VALUE_INVALID);
 		}
 
 		Role role = roleRepository.findById(request.roleId())
@@ -181,6 +223,7 @@ public class PermissionService {
 
 	@Transactional(readOnly = true)
 	public List<GetRolePermissionsResult> getRolePermissions(Long roleId) {
+		if (roleId == null || roleId <= 0) throw new ApiException(ResponseCode.PARAMETER_VALUE_INVALID);
 
 		if (!roleRepository.existsById(roleId)) {
 			throw new ApiException(ResponseCode.OBJECT_NOT_EXISTED);
@@ -192,13 +235,18 @@ public class PermissionService {
 						rp.getPermission().getId(),
 						rp.getPermission().getName(),
 						rp.getPermission().getDescription(),
-						rp.getAssignedAt()
+						rp.getAssignedAt(),
+						rp.getRole().getId() + ":" + rp.getPermission().getId()
 				))
 				.toList();
 	}
 
 	@Transactional
 	public void revokePermission(Long roleId, Long permissionId) {
+		if (roleId == null || permissionId == null || roleId <= 0 || permissionId <= 0) {
+			throw new ApiException(ResponseCode.PARAMETER_VALUE_INVALID);
+		}
+		if (roleId == 1L) throw new ApiException(ResponseCode.NOT_ACCESS);
 
 		RolePermissionId id = new RolePermissionId();
 		id.setRoleId(roleId);

@@ -3,7 +3,7 @@ package com.ducvm.mayday.controller;
 import com.ducvm.mayday.dataset.*;
 import com.ducvm.mayday.enums.ResponseCode;
 import com.ducvm.mayday.enums.Roles;
-import com.ducvm.mayday.exceptions.ApiException;
+import com.ducvm.mayday.exception.ApiException;
 import com.ducvm.mayday.security.JwtService;
 import com.ducvm.mayday.service.PermissionService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,10 +26,10 @@ public class PermissionController extends BaseController {
 	@Autowired
 	private JwtService jwtService;
 
-	@PostMapping("/v1/permissions")
+	@PostMapping({"/permissions", "/v1/permissions"})
 	public ResponseEntity<Map<String, Object>> createPermission(
 			@RequestHeader(value = "Authorization", required = false) String authorization,
-			@RequestBody CreatePermissionRequest request) {
+			@RequestBody(required = false) CreatePermissionRequest request) {
 
 		if (authorization == null || !authorization.startsWith("Bearer ")) {
 			return respond(
@@ -43,7 +43,7 @@ public class PermissionController extends BaseController {
 		try {
 			String token = authorization.substring(7);
 
-			if (!Objects.equals(jwtService.extractRoleId(token), Roles.ADMIN.getId())) {
+			if (!Objects.equals(jwtService.extractRoleId(token), Long.valueOf(Roles.ADMIN.getId()))) {
 				return respond(
 						HttpStatus.FORBIDDEN,
 						ResponseCode.NOT_ACCESS,
@@ -66,7 +66,7 @@ public class PermissionController extends BaseController {
 		}
 	}
 
-	@GetMapping("/v1/permissions")
+	@GetMapping({"/permissions", "/v1/permissions"})
 	public ResponseEntity<Map<String, Object>> getPermissions(
 			@RequestHeader(value = "Authorization", required = false) String authorization) {
 
@@ -82,7 +82,7 @@ public class PermissionController extends BaseController {
 		try {
 			String token = authorization.substring(7);
 
-			if (!Objects.equals(jwtService.extractRoleId(token), Roles.ADMIN.getId())) {
+			if (!Objects.equals(jwtService.extractRoleId(token), Long.valueOf(Roles.ADMIN.getId()))) {
 				return respond(
 						HttpStatus.FORBIDDEN,
 						ResponseCode.NOT_ACCESS,
@@ -105,11 +105,11 @@ public class PermissionController extends BaseController {
 		}
 	}
 
-	@PutMapping("/v1/permissions/{id}")
+	@PutMapping({"/permissions/{id}", "/v1/permissions/{id}"})
 	public ResponseEntity<Map<String, Object>> updatePermission(
 			@RequestHeader(value = "Authorization", required = false) String authorization,
 			@PathVariable Long id,
-			@RequestBody UpdatePermissionRequest request) {
+			@RequestBody(required = false) UpdatePermissionRequest request) {
 
 		if (authorization == null || !authorization.startsWith("Bearer ")) {
 			return respond(
@@ -123,7 +123,7 @@ public class PermissionController extends BaseController {
 		try {
 			String token = authorization.substring(7);
 
-			if (!Objects.equals(jwtService.extractRoleId(token), Roles.ADMIN.getId())) {
+			if (!Objects.equals(jwtService.extractRoleId(token), Long.valueOf(Roles.ADMIN.getId()))) {
 				return respond(
 						HttpStatus.FORBIDDEN,
 						ResponseCode.NOT_ACCESS,
@@ -147,7 +147,7 @@ public class PermissionController extends BaseController {
 		}
 	}
 
-	@DeleteMapping("/v1/permissions/{id}")
+	@DeleteMapping({"/permissions/{id}", "/v1/permissions/{id}"})
 	public ResponseEntity<Map<String, Object>> deletePermission(
 			@RequestHeader(value = "Authorization", required = false) String authorization,
 			@PathVariable Long id) {
@@ -164,7 +164,7 @@ public class PermissionController extends BaseController {
 		try {
 			String token = authorization.substring(7);
 
-			if (!Objects.equals(jwtService.extractRoleId(token), Roles.ADMIN.getId())) {
+			if (!Objects.equals(jwtService.extractRoleId(token), Long.valueOf(Roles.ADMIN.getId()))) {
 				return respond(
 						HttpStatus.FORBIDDEN,
 						ResponseCode.NOT_ACCESS,
@@ -190,7 +190,7 @@ public class PermissionController extends BaseController {
 	@PostMapping("/role_permissions")
 	public ResponseEntity<Map<String, Object>> assignPermissions(
 			@RequestHeader(value = "Authorization", required = false) String authorization,
-			@RequestBody AssignPermissionsRequest request) {
+			@RequestBody(required = false) AssignPermissionsRequest request) {
 
 		if (authorization == null || !authorization.startsWith("Bearer ")) {
 			return respond(
@@ -204,7 +204,7 @@ public class PermissionController extends BaseController {
 		try {
 			String token = authorization.substring(7);
 
-			if (!Objects.equals(jwtService.extractRoleId(token), Roles.ADMIN.getId())) {
+			if (!Objects.equals(jwtService.extractRoleId(token), Long.valueOf(Roles.ADMIN.getId()))) {
 				return respond(
 						HttpStatus.FORBIDDEN,
 						ResponseCode.NOT_ACCESS,
@@ -244,7 +244,7 @@ public class PermissionController extends BaseController {
 		try {
 			String token = authorization.substring(7);
 
-			if (!Objects.equals(jwtService.extractRoleId(token), Roles.ADMIN.getId())) {
+			if (!Objects.equals(jwtService.extractRoleId(token), Long.valueOf(Roles.ADMIN.getId()))) {
 				return respond(
 						HttpStatus.FORBIDDEN,
 						ResponseCode.NOT_ACCESS,
@@ -268,7 +268,8 @@ public class PermissionController extends BaseController {
 		}
 	}
 
-	@DeleteMapping("/role_permissions/{role_id}/{permission_id}")
+	@DeleteMapping({"/role_permissions/{role_id}/{permission_id}",
+			"/role_permissions/role/{role_id}/permission/{permission_id}"})
 	public ResponseEntity<Map<String, Object>> revokePermission(
 			@RequestHeader(value = "Authorization", required = false) String authorization,
 			@PathVariable("role_id") Long roleId,
@@ -286,7 +287,7 @@ public class PermissionController extends BaseController {
 		try {
 			String token = authorization.substring(7);
 
-			if (!Objects.equals(jwtService.extractRoleId(token), Roles.ADMIN.getId())) {
+			if (!Objects.equals(jwtService.extractRoleId(token), Long.valueOf(Roles.ADMIN.getId()))) {
 				return respond(
 						HttpStatus.FORBIDDEN,
 						ResponseCode.NOT_ACCESS,

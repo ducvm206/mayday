@@ -1,4 +1,4 @@
-package com.ducvm.mayday.exceptions;
+package com.ducvm.mayday.exception;
 
 import com.ducvm.mayday.enums.ResponseCode;
 import lombok.Getter;

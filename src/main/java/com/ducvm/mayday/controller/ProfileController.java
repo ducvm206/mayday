@@ -4,21 +4,22 @@ import com.ducvm.mayday.dataset.GetProfileResult;
 import com.ducvm.mayday.dataset.UpdateProfileRequest;
 import com.ducvm.mayday.enums.ResponseCode;
 import com.ducvm.mayday.service.ProfileService;
-import com.ducvm.mayday.validator.PersonValidator;
 import jakarta.persistence.EntityNotFoundException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.time.DateTimeException;
 
 @Controller
-@RequestMapping("/api/v1/profile")
+@RequestMapping("/api/profile")
 public class ProfileController {
 	/**
 	 * Profile service.
@@ -48,7 +49,7 @@ public class ProfileController {
 			data.put("phone", res.phone());
 			data.put("role_id", res.roleId());
 			data.put("gender", res.gender());
-			data.put("year_of_birth", res.dateOfBirth());
+			data.put("year_of_birth", res.yearOfBirth());
 			data.put("career", res.career());
 			data.put("ethnic", res.ethnic());
 			data.put("hamlet_address", res.address());
@@ -59,10 +60,15 @@ public class ProfileController {
 			data.put("next_of_kin_name", res.nextOfKinName());
 			data.put("next_of_kin_phone", res.nextOfKinPhone());
 			data.put("first_visit", res.firstVisit());
+			data.put("work_place", res.workPlace());
 			return respond(HttpStatus.OK, ResponseCode.SUCCESS, ResponseCode.SUCCESS.getMessageVi(), data);
 
-		} catch (UsernameNotFoundException | EntityNotFoundException | DisabledException e) {
-			return respond(HttpStatus.BAD_REQUEST, ResponseCode.OBJECT_NOT_EXISTED, ResponseCode.OBJECT_NOT_EXISTED.getMessageVi(), Map.of());
+		} catch (UsernameNotFoundException | EntityNotFoundException | JwtException e) {
+			return respond(HttpStatus.UNAUTHORIZED, ResponseCode.TOKEN_INVALID,
+					ResponseCode.TOKEN_INVALID.getMessageVi(), Map.of());
+		} catch (DisabledException e) {
+			return respond(HttpStatus.FORBIDDEN, ResponseCode.NOT_ACCESS,
+					ResponseCode.NOT_ACCESS.getMessageVi(), Map.of());
 		}
 	}
 
@@ -96,7 +102,7 @@ public class ProfileController {
 		}
 
 		try {
-			String token = authorization.substring(7);
+			String token = authorization.substring(7).trim();
 
 			GetProfileResult result = profileService.updateProfile(token, req);
 
@@ -107,13 +113,19 @@ public class ProfileController {
 					result
 			);
 
-		} catch (IllegalArgumentException e) {
+		} catch (IllegalArgumentException | DateTimeException e) {
 			return respond(
 					HttpStatus.BAD_REQUEST,
 					ResponseCode.PARAMETER_VALUE_INVALID,
 					ResponseCode.PARAMETER_VALUE_INVALID.getMessage(),
 					null
 			);
+		} catch (JwtException | UsernameNotFoundException | EntityNotFoundException e) {
+			return respond(HttpStatus.UNAUTHORIZED, ResponseCode.TOKEN_INVALID,
+					ResponseCode.TOKEN_INVALID.getMessage(), null);
+		} catch (DisabledException e) {
+			return respond(HttpStatus.FORBIDDEN, ResponseCode.NOT_ACCESS,
+					ResponseCode.NOT_ACCESS.getMessage(), null);
 		}
 	}
 
@@ -128,7 +140,11 @@ public class ProfileController {
 				&& req.cityAddress() == null
 				&& req.healthInsuranceNumber() == null
 				&& req.healthInsuranceValidate() == null
-				&& req.nextOfKinPhone() == null;
+				&& req.nextOfKinPhone() == null
+				&& req.yearOfBirth() == null
+				&& !req.careerPresent()
+				&& !req.nextOfKinNamePresent()
+				&& !req.workPlacePresent();
 	}
 
 	private ResponseEntity<Map<String, Object>> respond(

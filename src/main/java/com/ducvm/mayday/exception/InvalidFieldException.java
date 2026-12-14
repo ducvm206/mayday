@@ -1,4 +1,4 @@
-package com.ducvm.mayday.exceptions;
+package com.ducvm.mayday.exception;
 
 public class InvalidFieldException extends RuntimeException {
 

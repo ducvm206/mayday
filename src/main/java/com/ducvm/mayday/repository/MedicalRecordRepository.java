@@ -20,7 +20,13 @@ public interface MedicalRecordRepository
 			Pageable pageable
 	);
 
+	Page<MedicalRecord> findAllByStatusNot(String status, Pageable pageable);
+
+	Page<MedicalRecord> findByStatusAndStatusNot(String status, String excludedStatus, Pageable pageable);
+
 	List<MedicalRecord> findByPatientIdOrderByIdDesc(Long patientId);
+
+	List<MedicalRecord> findByPatientIdAndStatusNotOrderByIdDesc(Long patientId, String status);
 
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("""
@@ -33,4 +39,9 @@ public interface MedicalRecordRepository
 	Optional<MedicalRecord> findByIdAndStatus(Long id, String status);
 
 	Optional<MedicalRecord> findFirstByPatientIdAndRecordTypeAndStatusOrderByIdDesc(Long id, String chronicRecordType, String activeRecordStatus);
+
+	Optional<MedicalRecord>
+	findFirstByPatientIdAndFirstVisitTimeIsNotNullAndStatusNotOrderByFirstVisitTimeAsc(
+			Long patientId, String status
+	);
 }

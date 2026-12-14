@@ -7,27 +7,37 @@ import lombok.Getter;
 import java.util.Arrays;
 import java.util.Optional;
 
+
+import lombok.Getter;
+import lombok.AllArgsConstructor;
+
+import java.util.Arrays;
+import java.util.Optional;
+
 @Getter
 @AllArgsConstructor
 public enum Sex {
-	MALE("Nam", "male"),
-	FEMALE("Nu", "female"),
-	OTHER("Khac", "other");
+	MALE("male", "Nam"),
+	FEMALE("female", "Nu"),
+	OTHER("other", null);
 
-	private final String value;     // stored in nguoi.gioi_tinh
-	private final String apiValue;  // used in the API
+	private final String apiValue;
+	private final String databaseValue;
 
-	public static Optional<Sex> fromApiValue(String v) {
-		if (v == null) return Optional.empty();
+	public static Optional<Sex> fromValue(String value) {
+		if (value == null) {
+			return Optional.empty();
+		}
+
 		return Arrays.stream(values())
-				.filter(s -> s.apiValue.equalsIgnoreCase(v.trim()))
+				.filter(sex ->
+						sex.apiValue.equalsIgnoreCase(value.trim())
+								|| (sex.databaseValue != null
+								&& sex.databaseValue.equalsIgnoreCase(value.trim()))
+				)
 				.findFirst();
 	}
-
-	public static Sex fromDbValue(String v) {
-		return Arrays.stream(values())
-				.filter(s -> s.value.equals(v))
-				.findFirst().orElse(null);
-	}
 }
+
+
 

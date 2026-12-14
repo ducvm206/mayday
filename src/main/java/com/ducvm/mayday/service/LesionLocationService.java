@@ -7,7 +7,7 @@ import com.ducvm.mayday.dataset.skin_lesion.LesionLocationUpdateRequest;
 import com.ducvm.mayday.entity.LesionLocation;
 import com.ducvm.mayday.entity.SkinLesionEpisode;
 import com.ducvm.mayday.enums.ResponseCode;
-import com.ducvm.mayday.exceptions.ApiException;
+import com.ducvm.mayday.exception.ApiException;
 import com.ducvm.mayday.repository.LesionLocationRepository;
 import com.ducvm.mayday.repository.SkinLesionEpisodeRepository;
 import com.ducvm.mayday.repository.SkinLesionPhotoRepository;

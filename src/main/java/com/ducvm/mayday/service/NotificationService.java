@@ -1,364 +1,162 @@
 package com.ducvm.mayday.service;
 
-import com.ducvm.mayday.dataset.*;
-import com.google.api.core.ApiFuture;
-import com.google.cloud.Timestamp;
-import com.google.cloud.firestore.*;
-import com.google.firebase.messaging.BatchResponse;
-import com.google.firebase.messaging.FirebaseMessagingException;
+import com.ducvm.mayday.dataset.FcmTokenResponse;
+import com.ducvm.mayday.dataset.NotificationResponse;
+import com.ducvm.mayday.dataset.RegisterFcmTokenRequest;
+import com.ducvm.mayday.entity.Account;
+import com.ducvm.mayday.entity.Notification;
+import com.ducvm.mayday.entity.NotificationDevice;
+import com.ducvm.mayday.entity.NotificationType;
+import com.ducvm.mayday.enums.ResponseCode;
+import com.ducvm.mayday.exception.ApiException;
+import com.ducvm.mayday.repository.AccountRepository;
+import com.ducvm.mayday.repository.NotificationDeviceRepository;
+import com.ducvm.mayday.repository.NotificationRepository;
+import com.ducvm.mayday.repository.NotificationTypeRepository;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import jakarta.persistence.EntityManager;
+import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
-import java.util.*;
-import java.util.concurrent.ExecutionException;
+import java.util.List;
+import java.util.Map;
 
 @Service
+@RequiredArgsConstructor
+@Transactional
 public class NotificationService {
+	private static final String FCM_PROVIDER = "FCM";
 
-	private static final String TOKEN_COLLECTION = "user_fcm_tokens";
-	private static final String NOTIFICATION_COLLECTION = "notifications";
+	private final NotificationRepository notificationRepository;
+	private final NotificationTypeRepository notificationTypeRepository;
+	private final NotificationDeviceRepository notificationDeviceRepository;
+	private final AccountRepository accountRepository;
+	private final EntityManager entityManager;
+	private final ObjectMapper objectMapper;
 
-	private final Firestore firestore;
-	private final FcmService fcmService;
+	@Value("${notification.app-code:MAYDAY}")
+	private String applicationCode;
 
-	public NotificationService(
-			Firestore firestore,
-			FcmService fcmService
-	) {
-		this.firestore = firestore;
-		this.fcmService = fcmService;
-	}
-
-	// --------------------------------------------------
-	// TOKEN01: REGISTER FCM TOKEN
-	// --------------------------------------------------
-
-	public FcmTokenResponse registerFcmToken(
-			Long accountId,
-			RegisterFcmTokenRequest request
-	) {
-		if (request == null
-				|| request.fcmToken() == null
-				|| request.fcmToken().isBlank()) {
-			throw new IllegalArgumentException("FCM token is required");
+	/** Store or refresh this account's FCM registration in the SQL device table. */
+	public FcmTokenResponse registerFcmToken(Long accountId, RegisterFcmTokenRequest request) {
+		if (request == null || request.fcmToken() == null || request.fcmToken().isBlank()) {
+			throw new ApiException(ResponseCode.PARAMETER_NOT_ENOUGH);
 		}
-
-		if (request.deviceType() == null
-				|| request.deviceType().isBlank()) {
-			throw new IllegalArgumentException("Device type is required");
+	if (request.deviceType() == null || request.deviceType().isBlank()) {
+			throw new ApiException(ResponseCode.PARAMETER_NOT_ENOUGH);
 		}
+		if (request.fcmToken().length() > 1024) throw new ApiException(ResponseCode.PARAMETER_VALUE_INVALID);
 
-		String userId = accountId.toString();
-		String documentId = hashToken(request.fcmToken());
+		String platform = switch (request.deviceType().trim().toUpperCase()) {
+			case "ANDROID" -> "ANDROID";
+			case "IOS" -> "IOS";
+			case "WEB" -> "WEB";
+			default -> throw new ApiException(ResponseCode.PARAMETER_VALUE_INVALID);
+		};
+		if (!accountRepository.existsById(accountId)) throw new ApiException(ResponseCode.OBJECT_NOT_EXISTED);
 
-		DocumentReference document = firestore
-				.collection(TOKEN_COLLECTION)
-				.document(documentId);
-
-		DocumentSnapshot existing = get(document.get());
-
-		Instant now = Instant.now();
-
-		Map<String, Object> data = new HashMap<>();
-
-		data.put("user_id", userId);
-		data.put("fcm_token", request.fcmToken());
-		data.put("device_type", request.deviceType());
-		data.put("updated_at", Timestamp.now());
-
-		if (!existing.exists()) {
-			data.put("created_at", Timestamp.now());
-		}
-
-		set(document, data);
-
+		Number generatedId = (Number) entityManager.createNativeQuery("""
+				select public.fn_dang_ky_thiet_bi(
+					:accountId, :applicationCode, :provider, :token,
+					:platform, null, null
+				)
+				""")
+				.setParameter("accountId", accountId)
+				.setParameter("applicationCode", applicationCode)
+				.setParameter("provider", FCM_PROVIDER)
+				.setParameter("token", request.fcmToken().trim())
+				.setParameter("platform", platform)
+				.getSingleResult();
+		NotificationDevice device = notificationDeviceRepository.findById(generatedId.longValue())
+				.orElseThrow(() -> new ApiException(ResponseCode.OBJECT_NOT_EXISTED));
 		return new FcmTokenResponse(
-				documentId,
-				userId,
-				request.fcmToken(),
-				request.deviceType(),
-				existing.exists()
-						? toIsoString(existing.getTimestamp("created_at"))
-						: now.toString(),
-				now.toString()
-		);
+				device.getId().toString(), accountId.toString(), request.fcmToken().trim(),
+				request.deviceType().trim().toLowerCase(), iso(device.getCreatedAt()), iso(device.getUpdatedAt()));
 	}
 
-	// --------------------------------------------------
-	// NOTIF01: GET NOTIFICATIONS
-	// --------------------------------------------------
-
-	public List<NotificationResponse> getNotifications(
-			Long accountId,
-			int page,
-			int limit
-	) {
-		if (page < 1 || limit < 1) {
-			throw new IllegalArgumentException(
-					"Page and limit must be positive"
-			);
-		}
-
-		Query query = firestore
-				.collection(NOTIFICATION_COLLECTION)
-				.whereEqualTo("user_id", accountId.toString())
-				.orderBy("created_at", Query.Direction.DESCENDING)
-				.offset((page - 1) * limit)
-				.limit(limit);
-
-		QuerySnapshot snapshot = get(query.get());
-
-		List<NotificationResponse> notifications = new ArrayList<>();
-
-		for (DocumentSnapshot document : snapshot.getDocuments()) {
-			notifications.add(toNotificationResponse(document));
-		}
-
-		return notifications;
+	@Transactional(readOnly = true)
+	public List<NotificationResponse> getNotifications(Long accountId, int page, int limit) {
+		if (page < 1 || limit < 1 || limit > 100) throw new ApiException(ResponseCode.PARAMETER_VALUE_INVALID);
+		Page<Notification> result = notificationRepository.findByAccount_IdAndDeletedAtIsNull(
+				accountId, PageRequest.of(page - 1, limit, Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by(Sort.Direction.DESC, "id"))));
+		return result.getContent().stream().map(this::toResponse).toList();
 	}
 
-	// --------------------------------------------------
-	// NOTIF02: MARK NOTIFICATION AS READ
-	// --------------------------------------------------
+	public NotificationResponse markAsRead(Long accountId, String notificationId) {
+		Notification notification = findNotification(notificationId);
+		if (!notification.getAccount().getId().equals(accountId)) throw new ApiException(ResponseCode.NOT_ACCESS);
+		if (notification.getDeletedAt() != null) throw new ApiException(ResponseCode.OBJECT_NOT_EXISTED);
 
-	public NotificationResponse markAsRead(
-			Long accountId,
-			String notificationId
-	) {
-		DocumentReference document = firestore
-				.collection(NOTIFICATION_COLLECTION)
-				.document(notificationId);
-
-		DocumentSnapshot snapshot = get(document.get());
-
-		if (!snapshot.exists()) {
-			throw new NoSuchElementException(
-					"Notification does not exist"
-			);
-		}
-
-		verifyOwnership(snapshot, accountId);
-
-		update(document, Map.of(
-				"is_read", "1",
-				"updated_at", Timestamp.now()
-		));
-
-		DocumentSnapshot updatedSnapshot = get(document.get());
-
-		return toNotificationResponse(updatedSnapshot);
+		entityManager.createNativeQuery("select public.fn_danh_dau_da_doc(:notificationId, :accountId)")
+				.setParameter("notificationId", notification.getId())
+				.setParameter("accountId", accountId)
+				.getSingleResult();
+		entityManager.refresh(notification);
+		return toResponse(notification);
 	}
 
-	// --------------------------------------------------
-	// NOTIF04: DELETE NOTIFICATION
-	// --------------------------------------------------
-
-	public void deleteNotification(
-			Long accountId,
-			String notificationId
-	) {
-		DocumentReference document = firestore
-				.collection(NOTIFICATION_COLLECTION)
-				.document(notificationId);
-
-		DocumentSnapshot snapshot = get(document.get());
-
-		if (!snapshot.exists()) {
-			throw new NoSuchElementException(
-					"Notification does not exist"
-			);
-		}
-
-		verifyOwnership(snapshot, accountId);
-
-		delete(document);
+	public void deleteNotification(Long accountId, String notificationId) {
+		Notification notification = findNotification(notificationId);
+		if (!notification.getAccount().getId().equals(accountId)) throw new ApiException(ResponseCode.NOT_ACCESS);
+		if (notification.getDeletedAt() != null) throw new ApiException(ResponseCode.OBJECT_NOT_EXISTED);
+		entityManager.createNativeQuery("select public.fn_xoa_thong_bao(:notificationId, :accountId)")
+				.setParameter("notificationId", notification.getId())
+				.setParameter("accountId", accountId)
+				.getSingleResult();
 	}
 
-	// --------------------------------------------------
-	// SEND NOTIFICATION
-	// --------------------------------------------------
+	/** Persist an in-app notification. Push delivery is intentionally delegated to a non-Firebase provider. */
+	public NotificationResponse createNotification(Long accountId, String title, String body, String type,
+			String avatar, String referenceId) {
+		Account account = accountRepository.findById(accountId)
+				.orElseThrow(() -> new ApiException(ResponseCode.OBJECT_NOT_EXISTED));
+		NotificationType notificationType = notificationTypeRepository.findById(type)
+				.orElseThrow(() -> new ApiException(ResponseCode.PARAMETER_VALUE_INVALID));
+		if (title == null || title.isBlank() || title.length() > 200) throw new ApiException(ResponseCode.PARAMETER_VALUE_INVALID);
 
-	public NotificationResponse sendNotification(
-			Long accountId,
-			String title,
-			String body,
-			String type,
-			String avatar,
-			String referenceId
-	) throws FirebaseMessagingException {
-
-		String userId = accountId.toString();
-
-		// Save notification history first.
-		DocumentReference notificationDocument = firestore
-				.collection(NOTIFICATION_COLLECTION)
-				.document();
-
-		Timestamp now = Timestamp.now();
-
-		Map<String, Object> notificationData = new HashMap<>();
-
-		notificationData.put("user_id", userId);
-		notificationData.put("title", title);
-		notificationData.put("body", body);
-		notificationData.put("type", type);
-		notificationData.put("is_read", "0");
-		notificationData.put("created_at", now);
-		notificationData.put("updated_at", now);
-
-		if (avatar != null) {
-			notificationData.put("avatar", avatar);
+		Notification notification = new Notification();
+		notification.setAccount(account);
+		notification.setType(notificationType);
+		notification.setApplicationCode(applicationCode);
+		notification.setTitle(title.trim());
+		notification.setBody(body);
+		if (avatar != null || referenceId != null) {
+			ObjectNode data = objectMapper.createObjectNode();
+			if (avatar != null) data.put("avatar", avatar);
+			if (referenceId != null) data.put("reference_id", referenceId);
+			notification.setData(data);
 		}
-
-		if (referenceId != null) {
-			notificationData.put("reference_id", referenceId);
-		}
-
-		set(notificationDocument, notificationData);
-
-		// Retrieve all registered devices belonging to this account.
-		Query tokenQuery = firestore
-				.collection(TOKEN_COLLECTION)
-				.whereEqualTo("user_id", userId);
-
-		QuerySnapshot tokenSnapshot = get(tokenQuery.get());
-
-		List<String> tokens = new ArrayList<>();
-
-		for (DocumentSnapshot tokenDocument
-				: tokenSnapshot.getDocuments()) {
-
-			String token = tokenDocument.getString("fcm_token");
-
-			if (token != null && !token.isBlank()) {
-				tokens.add(token);
-			}
-		}
-
-		// Send to devices in batches of at most 500.
-		for (int i = 0; i < tokens.size(); i += 500) {
-			List<String> batch = tokens.subList(
-					i,
-					Math.min(i + 500, tokens.size())
-			);
-
-			Map<String, String> fcmData = new HashMap<>();
-			fcmData.put("notification_id", notificationDocument.getId());
-			fcmData.put("type", type);
-
-			if (referenceId != null) {
-				fcmData.put("reference_id", referenceId);
-			}
-
-			BatchResponse response = fcmService.sendToDevices(
-					batch,
-					title,
-					body,
-					fcmData
-			);
-
-			// The response can be inspected to handle invalid tokens.
-		}
-
-		return toNotificationResponse(
-				get(notificationDocument.get())
-		);
+		return toResponse(notificationRepository.saveAndFlush(notification));
 	}
 
-	// --------------------------------------------------
-	// FIRESTORE HELPERS
-	// --------------------------------------------------
-
-	private void verifyOwnership(
-			DocumentSnapshot document,
-			Long accountId
-	) {
-		String ownerId = document.getString("user_id");
-
-		if (!Objects.equals(ownerId, accountId.toString())) {
-			throw new SecurityException(
-					"You do not have access to this notification"
-			);
-		}
+	private Notification findNotification(String rawId) {
+		final Long id;
+		try { id = Long.valueOf(rawId); }
+		catch (RuntimeException ex) { throw new ApiException(ResponseCode.OBJECT_NOT_EXISTED); }
+		return notificationRepository.findById(id)
+				.orElseThrow(() -> new ApiException(ResponseCode.OBJECT_NOT_EXISTED));
 	}
 
-	private NotificationResponse toNotificationResponse(
-			DocumentSnapshot document
-	) {
+	private NotificationResponse toResponse(Notification notification) {
+		JsonNode data = notification.getData();
+		String avatar = data == null ? null : text(data.get("avatar"));
+		String referenceId = data == null ? null : text(data.get("reference_id"));
+		Instant created = notification.getCreatedAt();
 		return new NotificationResponse(
-				document.getId(),
-				document.getString("user_id"),
-				document.getString("title"),
-				document.getString("body"),
-				document.getString("type"),
-				document.getString("avatar"),
-				document.getString("reference_id"),
-				document.getString("is_read"),
-				toIsoString(document.getTimestamp("created_at")),
-				toIsoString(document.getTimestamp("updated_at"))
-		);
+				notification.getId().toString(), notification.getAccount().getId().toString(),
+				notification.getTitle(), notification.getBody(), notification.getType().getCode(),
+				avatar, referenceId, notification.getReadAt() == null ? "0" : "1",
+				iso(created), iso(notification.getReadAt() == null ? created : notification.getReadAt()));
 	}
 
-	private String toIsoString(Timestamp timestamp) {
-		return timestamp == null
-				? null
-				: timestamp.toDate().toInstant().toString();
-	}
-
-	private String hashToken(String token) {
-		try {
-			MessageDigest digest = MessageDigest.getInstance("SHA-256");
-
-			byte[] hash = digest.digest(
-					token.getBytes(StandardCharsets.UTF_8)
-			);
-
-			return HexFormat.of().formatHex(hash);
-
-		} catch (NoSuchAlgorithmException e) {
-			throw new IllegalStateException(
-					"SHA-256 is not available",
-					e
-			);
-		}
-	}
-
-	private <T> T get(ApiFuture<T> future) {
-		try {
-			return future.get();
-		} catch (InterruptedException e) {
-			Thread.currentThread().interrupt();
-			throw new IllegalStateException(
-					"Firestore operation was interrupted",
-					e
-			);
-		} catch (ExecutionException e) {
-			throw new IllegalStateException(
-					"Firestore operation failed",
-					e.getCause()
-			);
-		}
-	}
-
-	private void set(
-			DocumentReference document,
-			Map<String, Object> data
-	) {
-		get(document.set(data));
-	}
-
-	private void update(
-			DocumentReference document,
-			Map<String, Object> data
-	) {
-		get(document.update(data));
-	}
-
-	private void delete(DocumentReference document) {
-		get(document.delete());
-	}
+	private String text(JsonNode value) { return value == null || value.isNull() ? null : value.asText(); }
+	private String iso(Instant value) { return value == null ? null : value.toString(); }
 }
-

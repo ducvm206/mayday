@@ -8,5 +8,6 @@ public record GetRolePermissionsResult(
 		@JsonProperty("permission_id") Long permissionId,
 		String name,
 		String description,
-		@JsonProperty("assigned_at") Instant assignedAt
+		@JsonProperty("assigned_at") Instant assignedAt,
+		@JsonProperty("role_permission_id") String rolePermissionId
 ) {}
